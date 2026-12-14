@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>One Button Runner - Part 4</title>
+    <script src="//cdn.jsdelivr.net/npm/phaser@3.11.0/dist/phaser.js"></script>
+    <style type="text/css">
+        body {
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+<script type="text/javascript">
+
+var config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { y: 600 },
+            debug: false
+        }
+    },
+    scene: {
+        preload: preload,
+        create: create,
+        update: update
+    }
+};
+
+var player;
+var ground;
+var platforms;
+var stars;
+var score = 0;
+var scoreText;
+var bombs;
+var starsCollected = 0;
+var gameOver = false;
+
+var game = new Phaser.Game(config);
+
+function preload ()
+{
+    this.load.image('sky', 'assets/sky.png');
+    this.load.image('ground', 'assets/platform.png');
+    this.load.image('star', 'assets/star.png');
+    this.load.image('bomb', 'assets/bomb.png');
+    this.load.spritesheet('dude', 'assets/dude.png', { frameWidth: 32, frameHeight: 48 });
+}
+
+function create ()
+{
+    //  Reset the global variables (create is called again when the scene restarts)
+    score = 0;
+    starsCollected = 0;
+    gameOver = false;
+
+    //  The physics were paused when the player died: resume them
+    this.physics.resume();
+
+    //  Background
+    this.add.image(400, 300, 'sky');
+
+    //  The ground: a single static platform scaled to the width of the game
+    ground = this.physics.add.staticGroup();
+    ground.create(400, 568, 'ground').setScale(2).refreshBody();
+
+    //  The floating platforms: a dynamic group, because they move
+    platforms = this.physics.add.group();
+
+    //  The stars carried by the platforms
+    stars = this.physics.add.group();
+
+    //  The bombs
+    bombs = this.physics.add.group();
+
+    //  The player stays on the left side of the screen
+    player = this.physics.add.sprite(150, 450, 'dude');
+    player.setCollideWorldBounds(true);
+
+    //  Running animation (frames 5 to 8 = facing right)
+    this.anims.create({
+        key: 'run',
+        frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+        frameRate: 10,
+        repeat: -1
+    });
+
+    //  Animation when the player is hit (facing the camera)
+    this.anims.create({
+        key: 'turn',
+        frames: [ { key: 'dude', frame: 4 } ],
+        frameRate: 20
+    });
+
+    player.anims.play('run', true);
+
+    //  The player lands on the ground and on the floating platforms
+    this.physics.add.collider(player, ground);
+    this.physics.add.collider(player, platforms);
+
+    //  Checks to see if the player overlaps with any of the stars, if he does call the collectStar function
+    this.physics.add.overlap(player, stars, collectStar, null, this);
+
+    //  Bombs bounce on the ground and on the platforms, and kill the player
+    this.physics.add.collider(bombs, ground);
+    this.physics.add.collider(bombs, platforms);
+    this.physics.add.collider(player, bombs, hitBomb, null, this);
+
+    //  The score, drawn above the platforms and stars created later
+    scoreText = this.add.text(16, 16, 'Score: 0', { fontSize: '32px', fill: '#000' });
+    scoreText.setDepth(1);
+
+    //  One button: any key or a mouse click / touch makes the player jump.
+    //  No "touching.down" check, so the player can jump again in mid-air.
+    this.input.keyboard.on('keydown', jump);
+    this.input.on('pointerdown', jump);
+
+    //  Start spawning platforms
+    spawnPlatform.call(this);
+}
+
+function jump ()
+{
+    if (gameOver)
+    {
+        return;
+    }
+
+    player.setVelocityY(-350);
+}
+
+function collectStar (player, star)
+{
+    //  Destroy the star instead of disabling it (as in the tutorial):
+    //  in a runner we never reuse it
+    star.destroy();
+
+    //  Add and update the score
+    score += 10;
+    scoreText.setText('Score: ' + score);
+
+    //  A new bomb every 5 stars
+    starsCollected++;
+    if (starsCollected % 5 === 0)
+    {
+        //  Dropped from the top, on the right half of the screen (away from the player)
+        var x = Phaser.Math.Between(400, 800);
+
+        var bomb = bombs.create(x, 16, 'bomb');
+        bomb.setScale(Phaser.Math.FloatBetween(1, 3));   // various sizes
+        bomb.setBounce(1);
+        bomb.setCollideWorldBounds(true);
+        bomb.setVelocity(Phaser.Math.Between(-200, 200), 20);
+        bomb.body.allowGravity = false;
+    }
+}
+
+function hitBomb (player, bomb)
+{
+    this.physics.pause();
+
+    player.setTint(0xff0000);
+
+    player.anims.play('turn');
+
+    gameOver = true;
+
+    //  A "restart" button: a clickable text in the middle of the screen
+    var button = this.add.text(400, 300, 'RESTART', { fontSize: '48px', fill: '#fff', backgroundColor: '#000' });
+    button.setOrigin(0.5);
+    button.setPadding(20, 10, 20, 10);
+    button.setDepth(2);
+    button.setInteractive({ useHandCursor: true });
+
+    //  Clicking it restarts the scene: create() is called again
+    button.on('pointerdown', function () {
+        this.scene.restart();
+    }, this);
+}
+
+function spawnPlatform ()
+{
+    //  Stop spawning platforms when the game is over
+    if (gameOver)
+    {
+        return;
+    }
+
+    //  Spawn the next platform after a random delay
+    this.time.delayedCall(Phaser.Math.Between(600, 1800), spawnPlatform, [], this);
+
+    //  Find a random height that is not too close to an existing platform.
+    //  We try a few times; if every try fails, we skip this spawn.
+    var y = findFreeY();
+    if (y === null)
+    {
+        return;
+    }
+
+    //  Random width and speed
+    var widthScale = Phaser.Math.FloatBetween(0.3, 0.7);
+    var speed = Phaser.Math.Between(100, 250);
+
+    //  Create the platform just outside the right edge of the screen
+    var p = platforms.create(900, y, 'ground');
+    p.setScale(widthScale, 1);
+    p.x = 800 + p.displayWidth / 2;
+
+    //  Floating platform: no gravity, not pushed by the player, moving left
+    p.body.allowGravity = false;
+    p.body.immovable = true;
+    p.setVelocityX(-speed);
+
+    //  One-way platform: the player can only land on it from above,
+    //  so he never gets stuck against its left side or its bottom
+    p.body.checkCollision.left = false;
+    p.body.checkCollision.right = false;
+    p.body.checkCollision.down = false;
+
+    //  Don't carry the player along: he stays on the left of the screen
+    p.body.friction.x = 0;
+
+    //  Put stars on the platform: one star every 40 pixels of platform
+    var count = Math.floor(p.displayWidth / 40);
+    var spacing = p.displayWidth / count;
+    var left = p.x - p.displayWidth / 2;
+
+    for (var i = 0; i < count; i++)
+    {
+        //  Evenly spaced, resting on top of the platform
+        //  (platform top = y - 16, star is 22 pixels tall)
+        var star = stars.create(left + spacing * (i + 0.5), y - 16 - 11, 'star');
+
+        //  The star floats and moves at the same speed as its platform
+        star.body.allowGravity = false;
+        star.setVelocityX(-speed);
+    }
+}
+
+function findFreeY ()
+{
+    //  Minimum vertical distance between two platforms
+    //  (enough room for the player, who is 48 pixels tall, to pass between them)
+    var minGap = 90;
+
+    for (var attempt = 0; attempt < 10; attempt++)
+    {
+        var y = Phaser.Math.Between(200, 450);
+        var free = true;
+
+        //  Is there already a platform in the interval [y - minGap, y + minGap] ?
+        platforms.getChildren().forEach(function (p) {
+            if (Math.abs(p.y - y) < minGap)
+            {
+                free = false;
+            }
+        });
+
+        if (free)
+        {
+            return y;
+        }
+    }
+
+    return null;
+}
+
+function update ()
+{
+    if (gameOver)
+    {
+        return;
+    }
+
+    //  Destroy platforms once they have left the screen on the left
+    var children = platforms.getChildren();
+    for (var i = children.length - 1; i >= 0; i--)
+    {
+        var p = children[i];
+        if (p.x + p.displayWidth / 2 < 0)
+        {
+            p.destroy();
+        }
+    }
+
+    //  Same thing for the stars
+    children = stars.getChildren();
+    for (var i = children.length - 1; i >= 0; i--)
+    {
+        if (children[i].x < -20)
+        {
+            children[i].destroy();
+        }
+    }
+}
+
+</script>
+
+</body>
+</html>
