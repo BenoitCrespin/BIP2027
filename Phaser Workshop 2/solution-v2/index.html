@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Quiz</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+
+<!--
+    The order matters: each file uses what the previous ones defined.
+    1. the questions, 2. the scenes, 3. the configuration that starts the game.
+-->
+<script src="js/questions.js"></script>
+<script src="js/scenes/MenuScene.js"></script>
+<script src="js/scenes/QuizScene.js"></script>
+<script src="js/scenes/EndScene.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>

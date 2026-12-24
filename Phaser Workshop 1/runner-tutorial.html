@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Making a one-button runner with Phaser</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css" />
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<style>
+    :root {
+        --text: #1f2328;
+        --muted: #59636e;
+        --accent: #6b3fa0;
+        --border: #d1d9e0;
+        --code-bg: #f6f8fa;
+        --note-bg: #f3effa;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: var(--text);
+        background: #fff;
+    }
+    .layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 860px);
+        gap: 48px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 40px 24px 80px;
+    }
+    nav {
+        position: sticky;
+        top: 24px;
+        align-self: start;
+        font-size: 15px;
+    }
+    nav p { margin: 0 0 8px; font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 12px; letter-spacing: .06em; }
+    nav ol { margin: 0; padding-left: 20px; }
+    nav li { margin: 4px 0; }
+    nav a { color: var(--text); text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+    @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; gap: 16px; }
+        nav { position: static; }
+    }
+    h1 { font-size: 36px; line-height: 1.2; margin: 0 0 8px; }
+    .subtitle { color: var(--muted); margin: 0 0 32px; font-size: 19px; }
+    h2 {
+        font-size: 26px;
+        margin: 56px 0 12px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+    }
+    h3 { font-size: 19px; margin: 32px 0 8px; }
+    a { color: var(--accent); }
+    code {
+        font: 14.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 4px;
+    }
+    pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px 18px;
+        overflow-x: auto;
+        margin: 12px 0 20px;
+    }
+    pre code { background: none; padding: 0; }
+    pre code.hljs { background: none; padding: 0; }
+    .note {
+        background: var(--note-bg);
+        border-left: 4px solid var(--accent);
+        border-radius: 0 8px 8px 0;
+        padding: 12px 18px;
+        margin: 20px 0;
+    }
+    .note p { margin: 6px 0; }
+    .demo {
+        margin: 20px 0 28px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .demo-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        background: var(--code-bg);
+        border-bottom: 1px solid var(--border);
+        font-size: 15px;
+    }
+    .demo-bar strong { font-weight: 600; }
+    .demo-screen {
+        width: 100%;
+        overflow-x: auto;
+        background: #222;
+    }
+    .demo-screen iframe {
+        display: block;
+        width: 800px;
+        height: 600px;
+        border: 0;
+        margin: 0 auto;
+    }
+    .demo-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 220px;
+        background: linear-gradient(#5aa0e6, #9fd1ff);
+    }
+    button.play {
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 22px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+    }
+    button.play:hover { filter: brightness(1.1); }
+    table { border-collapse: collapse; margin: 16px 0; width: 100%; font-size: 16px; }
+    th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+    th { background: var(--code-bg); }
+    ul.exercises li { margin: 8px 0; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav>
+    <p>Contents</p>
+    <ol>
+        <li><a href="#intro">Introduction</a></li>
+        <li><a href="#part1">Part 1 – The runner</a></li>
+        <li><a href="#part2">Part 2 – Moving platforms</a></li>
+        <li><a href="#part3">Part 3 – Stars and score</a></li>
+        <li><a href="#part4">Part 4 – Bombs and restart</a></li>
+        <li><a href="#further">Going further</a></li>
+    </ol>
+</nav>
+
+<main>
+
+<h1>Making a one-button runner</h1>
+<p class="subtitle">Phaser workshop, optional second part: reuse what you learned in the first tutorial to build a different game.</p>
+
+<div class="note">
+    <p><strong>This part is optional.</strong> Start it only once you have finished the Phaser tutorial and committed your game. Write the runner in a new file of your repository, for example <code>runner.html</code>, and make a commit at the end of each step.</p>
+</div>
+
+<!-- ============================================================ -->
+<section id="intro">
+<h2>Introduction</h2>
+
+<p>In the first part of the workshop you followed <a href="https://phaser.io/oss/docs/phaser/getting-started/making-your-first-phaser-game">Making your first Phaser game</a> and ended up with <a href="part10.html">part10.html</a>: a character who runs left and right on fixed platforms, collects stars and dodges bombs.</p>
+
+<p>We are now going to use the <strong>same assets</strong> and most of the <strong>same Phaser features</strong> (Arcade Physics, groups, colliders, overlaps, animations, text) to make a different kind of game: a <em>one-button runner</em>.</p>
+
+<ul>
+    <li>The character never leaves the left side of the screen.</li>
+    <li>Instead, the <strong>world moves</strong>: platforms appear on the right and scroll to the left.</li>
+    <li>There is only <strong>one action</strong>: jump. Any key, a mouse click or a tap on a touch screen will do.</li>
+</ul>
+
+<p>The game is built in four steps. Each step is a complete, working HTML file that you can open and read:</p>
+
+<table>
+    <tr><th>File</th><th>What it adds</th></tr>
+    <tr><td><a href="runner1.html">runner1.html</a></td><td>Fixed ground, running animation, one-button jump.</td></tr>
+    <tr><td><a href="runner2.html">runner2.html</a></td><td>Platforms that spawn at random intervals, heights and speeds.</td></tr>
+    <tr><td><a href="runner3.html">runner3.html</a></td><td>Stars carried by the platforms, and a score.</td></tr>
+    <tr><td><a href="runner4.html">runner4.html</a></td><td>Bombs, a game-over state and a restart button.</td></tr>
+</table>
+
+<div class="note">
+    <p><strong>Before you start.</strong> As in the first part, the games have to be served by a local web server (for example the <em>Live Server</em> extension of VS Code), not opened directly with <code>file://</code>, otherwise the browser will refuse to load the images.</p>
+    <p>When a game is running inside this page, <strong>click on it once</strong> so that it receives the keyboard events.</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="part1">
+<h2>Part 1 – From platformer to runner</h2>
+
+<div class="demo" data-src="runner1.html">
+    <div class="demo-bar"><span><strong>runner1.html</strong> – press any key or click to jump</span><a href="runner1.html" target="_blank">Open in a new tab</a></div>
+    <div class="demo-screen"><div class="demo-placeholder"><button class="play">▶ Play part 1</button></div></div>
+</div>
+
+<p>Start from the structure of the tutorial: a <code>config</code> object, then the three scene functions <code>preload</code>, <code>create</code> and <code>update</code>. The configuration is the same as before; only the gravity is a bit stronger (600 instead of 300) so that jumps feel snappier:</p>
+
+<pre><code class="language-javascript">physics: {
+    default: 'arcade',
+    arcade: {
+        gravity: { y: 600 },
+        debug: false
+    }
+},</code></pre>
+
+<p>In <code>preload</code> we only need the sky, the platform image and the character sprite sheet for now:</p>
+
+<pre><code class="language-javascript">function preload ()
+{
+    this.load.image('sky', 'assets/sky.png');
+    this.load.image('ground', 'assets/platform.png');
+    this.load.spritesheet('dude', 'assets/dude.png', { frameWidth: 32, frameHeight: 48 });
+}</code></pre>
+
+<h3>The ground and the player</h3>
+
+<p>The ground is the same as in the tutorial: a static group containing one platform scaled by 2 so that it covers the whole width of the screen. We keep only this one; the floating platforms will come in part 2.</p>
+
+<pre><code class="language-javascript">ground = this.physics.add.staticGroup();
+ground.create(400, 568, 'ground').setScale(2).refreshBody();
+
+player = this.physics.add.sprite(150, 450, 'dude');
+player.setCollideWorldBounds(true);
+
+this.physics.add.collider(player, ground);</code></pre>
+
+<p>The player is placed at <code>x = 150</code>, near the left edge, and it will stay there for the whole game. <code>setCollideWorldBounds(true)</code> prevents it from jumping out through the top of the screen.</p>
+
+<h3>One animation is enough</h3>
+
+<p>In the tutorial there were three animations: <code>left</code>, <code>turn</code> and <code>right</code>. A runner always faces the same direction, so we only need the "facing right" frames (5 to 8). We create the animation and play it straight away; it loops forever thanks to <code>repeat: -1</code>.</p>
+
+<pre><code class="language-javascript">this.anims.create({
+    key: 'run',
+    frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+    frameRate: 10,
+    repeat: -1
+});
+
+player.anims.play('run', true);</code></pre>
+
+<h3>One button</h3>
+
+<p>The tutorial read the arrow keys in <code>update</code> with <code>createCursorKeys()</code>. Here we use <strong>events</strong> instead: Phaser calls a function as soon as something happens.</p>
+
+<pre><code class="language-javascript">this.input.keyboard.on('keydown', jump);   // any key
+this.input.on('pointerdown', jump);        // mouse click or touch</code></pre>
+
+<pre><code class="language-javascript">function jump ()
+{
+    player.setVelocityY(-350);
+}</code></pre>
+
+<p>Since everything is handled by events, <code>update</code> stays empty for now.</p>
+
+<div class="note">
+    <p><strong>A design choice.</strong> In the tutorial the player could only jump when <code>player.body.touching.down</code> was true. We left that test out on purpose: the player can jump again while in the air, as many times as they want. This makes the game easier to start with. You will be able to change that later (see <a href="#further">Going further</a>).</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="part2">
+<h2>Part 2 – Moving platforms</h2>
+
+<div class="demo" data-src="runner2.html">
+    <div class="demo-bar"><span><strong>runner2.html</strong> – jump on the platforms</span><a href="runner2.html" target="_blank">Open in a new tab</a></div>
+    <div class="demo-screen"><div class="demo-placeholder"><button class="play">▶ Play part 2</button></div></div>
+</div>
+
+<p>The player does not move horizontally, so to give the impression of running we make the platforms come towards them, from right to left.</p>
+
+<h3>A dynamic group</h3>
+
+<p>The platforms of the tutorial were in a <em>static</em> group: static bodies never move. Our platforms need a velocity, so they go in a regular (<em>dynamic</em>) group:</p>
+
+<pre><code class="language-javascript">platforms = this.physics.add.group();
+
+this.physics.add.collider(player, platforms);</code></pre>
+
+<p>The group starts empty. At the end of <code>create</code> we call a function that creates the first platform:</p>
+
+<pre><code class="language-javascript">spawnPlatform.call(this);</code></pre>
+
+<p>We use <code>.call(this)</code> so that, inside <code>spawnPlatform</code>, <code>this</code> is the scene, exactly as in <code>create</code>. That way we can use <code>this.time</code> in it.</p>
+
+<h3>Spawning a platform from time to time</h3>
+
+<p>The first thing <code>spawnPlatform</code> does is ask Phaser to call it again later, after a random delay between 0.6 and 1.8 seconds:</p>
+
+<pre><code class="language-javascript">function spawnPlatform ()
+{
+    this.time.delayedCall(Phaser.Math.Between(600, 1800), spawnPlatform, [], this);
+    ...</code></pre>
+
+<p>Since each call schedules the next one, platforms keep appearing for the whole game, at irregular intervals.</p>
+
+<p>Then we pick a random width and speed, and create the platform <strong>just outside the right edge</strong> of the screen, so that it slides in instead of popping up:</p>
+
+<pre><code class="language-javascript">var widthScale = Phaser.Math.FloatBetween(0.3, 0.7);
+var speed = Phaser.Math.Between(100, 250);
+
+var p = platforms.create(900, y, 'ground');
+p.setScale(widthScale, 1);
+p.x = 800 + p.displayWidth / 2;</code></pre>
+
+<p>The origin of a sprite is its centre, so to put its left edge exactly at <code>x = 800</code> we place its centre half a width further.</p>
+
+<h3>Configuring the physics body</h3>
+
+<p>By default, a body in a dynamic group falls because of gravity and gets pushed when something hits it. We don't want any of that for a floating platform:</p>
+
+<pre><code class="language-javascript">p.body.allowGravity = false;   // it floats
+p.body.immovable = true;       // the player can't push it
+p.setVelocityX(-speed);        // it moves to the left</code></pre>
+
+<p>Two more settings make the game much nicer to play:</p>
+
+<pre><code class="language-javascript">//  One-way platform: only its top is solid
+p.body.checkCollision.left = false;
+p.body.checkCollision.right = false;
+p.body.checkCollision.down = false;
+
+//  Don't carry the player along
+p.body.friction.x = 0;</code></pre>
+
+<ul>
+    <li>Without the <code>checkCollision</code> lines, a platform arriving at head height would push the player off the screen, and jumping from below would bump their head. Now the player goes through the platform from below and from the sides, and can only land on top of it.</li>
+    <li>By default an immovable body carries whatever stands on it. With <code>friction.x = 0</code> the player stays at <code>x = 150</code> while the platform slides underneath.</li>
+</ul>
+
+<h3>Choosing a free height</h3>
+
+<p>If two platforms are too close vertically, the player can get stuck between them. The function <code>findFreeY</code> draws a random height between 200 and 450 and checks that no existing platform is within 90 pixels (almost twice the height of the player). It tries up to 10 times; if every try fails, it returns <code>null</code> and we simply skip this platform:</p>
+
+<pre><code class="language-javascript">function findFreeY ()
+{
+    var minGap = 90;
+
+    for (var attempt = 0; attempt &lt; 10; attempt++)
+    {
+        var y = Phaser.Math.Between(200, 450);
+        var free = true;
+
+        platforms.getChildren().forEach(function (p) {
+            if (Math.abs(p.y - y) &lt; minGap)
+            {
+                free = false;
+            }
+        });
+
+        if (free)
+        {
+            return y;
+        }
+    }
+
+    return null;
+}</code></pre>
+
+<pre><code class="language-javascript">var y = findFreeY();
+if (y === null)
+{
+    return;
+}</code></pre>
+
+<h3>Cleaning up</h3>
+
+<p>Platforms that have left the screen on the left are useless, but they would still exist and be checked for collisions. Over a long game, that would slow everything down. We destroy them in <code>update</code>, which is called about 60 times per second:</p>
+
+<pre><code class="language-javascript">function update ()
+{
+    var children = platforms.getChildren();
+    for (var i = children.length - 1; i &gt;= 0; i--)
+    {
+        var p = children[i];
+        if (p.x + p.displayWidth / 2 &lt; 0)
+        {
+            p.destroy();
+        }
+    }
+}</code></pre>
+
+<div class="note">
+    <p><strong>Why loop backwards?</strong> <code>destroy()</code> removes the platform from the group, and therefore from the array we are looping over. Going from the last element to the first, removing an element never shifts the ones we haven't visited yet.</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="part3">
+<h2>Part 3 – Stars and score</h2>
+
+<div class="demo" data-src="runner3.html">
+    <div class="demo-bar"><span><strong>runner3.html</strong> – collect the stars</span><a href="runner3.html" target="_blank">Open in a new tab</a></div>
+    <div class="demo-screen"><div class="demo-placeholder"><button class="play">▶ Play part 3</button></div></div>
+</div>
+
+<p>Now we give the player something to do: collect stars placed on the platforms.</p>
+
+<h3>Loading and grouping the stars</h3>
+
+<pre><code class="language-javascript">this.load.image('star', 'assets/star.png');   // in preload</code></pre>
+
+<pre><code class="language-javascript">stars = this.physics.add.group();             // in create
+this.physics.add.overlap(player, stars, collectStar, null, this);</code></pre>
+
+<p>As in the tutorial, we use an <em>overlap</em> rather than a <em>collider</em>: we only want to know when the player touches a star, not make it bounce off it.</p>
+
+<h3>Placing stars on each platform</h3>
+
+<p>At the end of <code>spawnPlatform</code>, we add one star for every 40 pixels of platform, evenly spaced. Each star floats (no gravity) and moves at <strong>the same speed</strong> as its platform, so it looks like it is resting on it:</p>
+
+<pre><code class="language-javascript">var count = Math.floor(p.displayWidth / 40);
+var spacing = p.displayWidth / count;
+var left = p.x - p.displayWidth / 2;
+
+for (var i = 0; i &lt; count; i++)
+{
+    //  platform top = y - 16, a star is 22 pixels tall
+    var star = stars.create(left + spacing * (i + 0.5), y - 16 - 11, 'star');
+
+    star.body.allowGravity = false;
+    star.setVelocityX(-speed);
+}</code></pre>
+
+<h3>Collecting a star</h3>
+
+<pre><code class="language-javascript">function collectStar (player, star)
+{
+    star.destroy();
+
+    score += 10;
+    scoreText.setText('Score: ' + score);
+}</code></pre>
+
+<p>The tutorial used <code>star.disableBody(true, true)</code> to hide the star, because all the stars were brought back when the level was cleared. Here a star is never reused, so we destroy it.</p>
+
+<h3>Displaying the score</h3>
+
+<pre><code class="language-javascript">scoreText = this.add.text(16, 16, 'Score: 0', { fontSize: '32px', fill: '#000' });
+scoreText.setDepth(1);</code></pre>
+
+<p>Phaser draws objects in the order they were created. Platforms and stars are created <em>after</em> the text, so they would be drawn on top of it. <code>setDepth(1)</code> puts the text on a higher layer (the default depth is 0) so that it always stays visible.</p>
+
+<p>Finally, in <code>update</code>, stars that leave the screen are destroyed in the same way as the platforms:</p>
+
+<pre><code class="language-javascript">children = stars.getChildren();
+for (var i = children.length - 1; i &gt;= 0; i--)
+{
+    if (children[i].x &lt; -20)
+    {
+        children[i].destroy();
+    }
+}</code></pre>
+</section>
+
+<!-- ============================================================ -->
+<section id="part4">
+<h2>Part 4 – Bombs and restart</h2>
+
+<div class="demo" data-src="runner4.html">
+    <div class="demo-bar"><span><strong>runner4.html</strong> – the complete game</span><a href="runner4.html" target="_blank">Open in a new tab</a></div>
+    <div class="demo-screen"><div class="demo-placeholder"><button class="play">▶ Play part 4</button></div></div>
+</div>
+
+<p>The last step adds danger: bombs that appear as you collect stars, a game-over state, and a button to play again.</p>
+
+<h3>New variables, new group</h3>
+
+<pre><code class="language-javascript">var bombs;
+var starsCollected = 0;
+var gameOver = false;</code></pre>
+
+<pre><code class="language-javascript">this.load.image('bomb', 'assets/bomb.png');   // in preload</code></pre>
+
+<pre><code class="language-javascript">bombs = this.physics.add.group();             // in create
+
+this.physics.add.collider(bombs, ground);
+this.physics.add.collider(bombs, platforms);
+this.physics.add.collider(player, bombs, hitBomb, null, this);</code></pre>
+
+<p>Bombs bounce on the ground and on the platforms; if one touches the player, <code>hitBomb</code> is called.</p>
+
+<h3>A new bomb every 5 stars</h3>
+
+<p>In <code>collectStar</code> we count the stars, and every fifth star (when the remainder of the division by 5 is 0) we drop a bomb from the top of the screen, on the right half so that it doesn't land directly on the player:</p>
+
+<pre><code class="language-javascript">starsCollected++;
+if (starsCollected % 5 === 0)
+{
+    var x = Phaser.Math.Between(400, 800);
+
+    var bomb = bombs.create(x, 16, 'bomb');
+    bomb.setScale(Phaser.Math.FloatBetween(1, 3));   // various sizes
+    bomb.setBounce(1);
+    bomb.setCollideWorldBounds(true);
+    bomb.setVelocity(Phaser.Math.Between(-200, 200), 20);
+    bomb.body.allowGravity = false;
+}</code></pre>
+
+<p>As in the tutorial, a bounce of 1 and no gravity make the bomb travel around the screen forever without losing speed. The random scale makes some bombs much harder to avoid than others.</p>
+
+<h3>Game over</h3>
+
+<pre><code class="language-javascript">function hitBomb (player, bomb)
+{
+    this.physics.pause();
+    player.setTint(0xff0000);
+    player.anims.play('turn');
+    gameOver = true;
+    ...</code></pre>
+
+<p>This is the same as in the tutorial. We need to create the <code>turn</code> animation (frame 4, the character facing the camera) in <code>create</code>, next to <code>run</code>.</p>
+
+<p>Pausing the physics stops everything from moving, but a few things are not physics and would keep going. We use the <code>gameOver</code> variable to stop them:</p>
+
+<pre><code class="language-javascript">function jump ()
+{
+    if (gameOver)
+    {
+        return;      // no more jumping
+    }
+    player.setVelocityY(-350);
+}
+
+function spawnPlatform ()
+{
+    if (gameOver)
+    {
+        return;      // no more platforms (and no more delayed calls)
+    }
+    ...
+}
+
+function update ()
+{
+    if (gameOver)
+    {
+        return;      // nothing to clean up
+    }
+    ...
+}</code></pre>
+
+<h3>A restart button</h3>
+
+<p>Phaser has no button object, but any game object can be made clickable with <code>setInteractive</code>. At the end of <code>hitBomb</code> we create a text with a background and listen for clicks on it:</p>
+
+<pre><code class="language-javascript">var button = this.add.text(400, 300, 'RESTART', { fontSize: '48px', fill: '#fff', backgroundColor: '#000' });
+button.setOrigin(0.5);                  // centred on (400, 300)
+button.setPadding(20, 10, 20, 10);
+button.setDepth(2);                     // above the score
+button.setInteractive({ useHandCursor: true });
+
+button.on('pointerdown', function () {
+    this.scene.restart();
+}, this);</code></pre>
+
+<p><code>this.scene.restart()</code> destroys every object of the scene and calls <code>create</code> again. But it doesn't know about our global variables, and it doesn't un-pause the physics. So we reset them ourselves at the very beginning of <code>create</code>:</p>
+
+<pre><code class="language-javascript">function create ()
+{
+    score = 0;
+    starsCollected = 0;
+    gameOver = false;
+
+    this.physics.resume();
+    ...</code></pre>
+
+<div class="note">
+    <p><strong>Try it:</strong> remove these lines and restart after a game over. What happens to the score? Can the player still jump?</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="further">
+<h2>Going further</h2>
+
+<p>The game works, but there is a lot of room to make it your own. Start from a copy of <a href="runner4.html">runner4.html</a> and try some of these:</p>
+
+<ul class="exercises">
+    <li><strong>Limit jumps.</strong> Allow only a double jump: count the jumps in a variable, reset it when <code>player.body.touching.down</code> is true (in <code>update</code>), and refuse to jump after the second one.</li>
+    <li><strong>Speed up.</strong> Make the platforms faster as the score increases, so that the game gets harder over time.</li>
+    <li><strong>Distance score.</strong> Add points every second the player survives, using <code>this.time.addEvent</code> with <code>loop: true</code>.</li>
+    <li><strong>Falling into the void.</strong> Remove the ground: the player dies if they fall off the bottom of the screen.</li>
+    <li><strong>High score.</strong> Keep the best score between games with <code>localStorage.getItem</code> and <code>localStorage.setItem</code>.</li>
+    <li><strong>Scrolling background.</strong> Replace the sky image with a <code>this.add.tileSprite</code> and change its <code>tilePositionX</code> in <code>update</code> to make the background scroll too.</li>
+    <li><strong>Sound.</strong> Load sounds with <code>this.load.audio</code> and play them with <code>this.sound.play</code> when jumping, collecting a star or hitting a bomb.</li>
+    <li><strong>Your own graphics.</strong> Replace the assets with your own drawings. Keep the sizes in mind: the sprite sheet frames are 32 × 48 pixels.</li>
+</ul>
+</section>
+
+</main>
+</div>
+
+<script>
+    hljs.highlightAll();
+
+    //  Load a game only when its "Play" button is clicked, and stop the others,
+    //  so that only one game runs (and listens to the keyboard) at a time.
+    document.querySelectorAll('.demo').forEach(function (demo) {
+        demo.dataset.placeholder = demo.querySelector('.demo-screen').innerHTML;
+        bind(demo);
+    });
+
+    function bind (demo)
+    {
+        demo.querySelector('button.play').addEventListener('click', function () {
+            document.querySelectorAll('.demo.running').forEach(function (other) {
+                other.classList.remove('running');
+                other.querySelector('.demo-screen').innerHTML = other.dataset.placeholder;
+                bind(other);
+            });
+            start(demo);
+        });
+    }
+
+    function start (demo)
+    {
+        var iframe = document.createElement('iframe');
+        iframe.src = demo.dataset.src;
+        iframe.title = demo.dataset.src;
+        var screen = demo.querySelector('.demo-screen');
+        screen.innerHTML = '';
+        screen.appendChild(iframe);
+        demo.classList.add('running');
+        iframe.focus();
+    }
+</script>
+
+</body>
+</html>
